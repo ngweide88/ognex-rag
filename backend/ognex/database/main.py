@@ -24,7 +24,6 @@ def _db_path() -> Path:
 def _connect() -> sqlite3.Connection:
     conn = sqlite3.connect(_db_path(), timeout=15, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
     return conn
 
 
@@ -53,6 +52,9 @@ def init_db() -> None:
     global _SCHEMA_INITIALISED
 
     with db_cursor(commit=True) as cur:
+        # WAL is persisted in the database header, so set it once at init
+        # rather than on every short-lived connection.
+        cur.execute("PRAGMA journal_mode=WAL")
         cur.executescript(
             f"""
             CREATE TABLE IF NOT EXISTS {_table('chat_history')} (

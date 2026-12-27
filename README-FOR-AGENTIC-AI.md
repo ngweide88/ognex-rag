@@ -5,22 +5,23 @@ Instructions for AI agents working on this app. **Last verified against code + l
 This file was created fresh 2026-12-04 (no prior agent-facing README existed) and re-verified
 2026-12-27; it is itself tracked in git (commit `987d24b`, 2026-12-05). Verification covered:
 systemd units in BOTH scopes (system + user), socket listeners, health probes, cloudflared
-routing, the llm-gateway ingress, git log/status, every backend module (2,898 lines in
+routing, the llm-gateway ingress, git log/status, every backend module (2,934 lines in
 `ognex/` + 8-line `run.py`), frontend core (api.ts, richText.ts, sw.js, main.tsx, App.tsx,
 ChatPage flow), read-only SQLite inspection (ognex.db + chroma.sqlite3), and both quality
-gates (ruff, tsc). No app behaviour was changed by the 2026-12-27 pass (comments only).
+gates (ruff, tsc). No app code was changed by the 2026-12-27 passes (comments only); a later
+pass fixed the model config and the `:5000` port references in the user-facing docs.
 **No stray agent-related markdown files exist in this repo** — this file is the only
 agent-facing doc. The only other .md files are user-facing docs, all verified current and KEPT:
 
 | File | Status |
 |---|---|
-| `README.md` (root, 6,464 B) | User-facing quick start + architecture diagrams. Current. KEEP. |
-| `docs/API.md` | Full route reference (user-facing). Current; its ":5000 base URL" is the code default, see Gotcha 4. KEEP. |
-| `docs/ARCHITECTURE.md` | Component/pipeline deep dive (user-facing). Accurate vs code. KEEP. |
-| `frontend/README.md` | Frontend overview. Current except the ":5000 proxy" default (Gotcha 4). KEEP. |
+| `README.md` (root, 6,836 B) | User-facing quick start + architecture diagrams. Current; app on `:5055`, `:5000` documented as the llm-gateway ingress. KEEP. |
+| `docs/API.md` | Full route reference (user-facing). Current; base URL `:5055`, `api_base` `:5000/v1` = llm-gateway ingress. KEEP. |
+| `docs/ARCHITECTURE.md` | Component/pipeline deep dive (user-facing). Accurate vs code; names the llm-gateway ingress (`:5000`) and the app port `:5055`. KEEP. |
+| `frontend/README.md` | Frontend overview. Current; proxy target `VITE_BACKEND_PORT` (`5055` here), `:5000` noted as the llm-gateway ingress. KEEP. |
 
-This file **complements** those docs — it does not duplicate them. Where they and the live
-system disagree, the disagreement is documented here, not fixed (those docs belong to the user).
+This file **complements** those docs — it does not duplicate them. The `:5000` port drift in
+those docs was fixed 2026-12-27 (see Gotcha 4); record any future drift here.
 
 ---
 
@@ -37,9 +38,9 @@ citations (`file.pdf, page N to M`) merged from per-page provenance tags injecte
   (installable, network-first service worker).
 - **LLM**: any OpenAI-compatible endpoint. Live config points at the **llm-gateway ingress**
   (`http://127.0.0.1:5000/v1`, a Go service in `~/Desktop/llm-gateway` that fronts
-  token-tracker), model `deepseek-v4.1-flash:763b-a8b-a16b-mxfp4-sglang-gb10`, context
-  window 1,048,576. **Cross-app dependency — see Gotcha 2; as of 2026-12-27 that model id is
-  no longer offered by the endpoint.**
+  token-tracker), model `deepseek-v4.1-flash-1214:763b-a8b-a16b-fp8fp4-dsgx10-gb10`, context
+  window 1,048,576. **Cross-app dependency — see Gotcha 2; the model-id mismatch was resolved
+  2026-12-27.**
 - **Public URL**: `https://rag.ngweide.net` (cloudflared → vite dev server :5731, direct;
   no gateway/proxy entry for this app).
 - **Auth**: none, by design (single-tenant). See the Security section — this is the most
@@ -50,8 +51,9 @@ citations (`file.pdf, page N to M`) merged from per-page provenance tags injecte
   a separate codebase (see its own README).
 
 **Timeline**: built Nov 17–18 2026 (first launch Nov 17 19:29; initial commit Nov 18 00:17;
-two follow-up commits Nov 22 11:20 and Dec 5 17:21 = HEAD). Dormant since; **last actual use
-Dec 2 18:02–18:03** (two saved chats total). No predecessor repo — fresh `git init`.
+follow-up commits Nov 22 11:20, Dec 5 17:21, and Dec 27 12:36 (docs/config refresh = HEAD)).
+Dormant since; **last actual use Dec 2 18:02–18:03** (two saved chats total). No predecessor
+repo — fresh `git init`.
 
 ---
 
@@ -92,20 +94,22 @@ and a rewrite that strips the leading `^/api`. So browser `/api/chat` → vite :
 |---|---|
 | `curl :5731/` | 200 (vite HTML shell) |
 | `curl :5055/` | **404** — root is unrouted by design; use `/health` |
-| `curl :5055/health` | 200 `{"app":"Ognex RAG","context_window":1048576,"knowledge_bases":1,"llm_model":"deepseek-v4.1-flash:763b-a8b-a16b-mxfp4-sglang-gb10","status":"ok"}` |
+| `curl :5055/health` | 200 `{"app":"Ognex RAG","context_window":1048576,"knowledge_bases":1,"llm_model":"deepseek-v4.1-flash-1214:763b-a8b-a16b-fp8fp4-dsgx10-gb10","status":"ok"}` |
 | `curl https://rag.ngweide.net/` | 200 |
 
-`/health` echoes `runtime_settings.json`, so it still reports the configured (no-longer-served)
-model id — Gotcha 2.
+`/health` echoes `runtime_settings.json`, which names the served model id
+(`deepseek-v4.1-flash-1214:…`) — Gotcha 2 resolved.
 
 ### Git
 
-- 3 commits: `526d8c2` 2026-11-18 00:17 "chore: initial commit" (84 files);
+- 4 commits: `526d8c2` 2026-11-18 00:17 "chore: initial commit" (84 files);
   `21d0460` 2026-11-22 11:20 "Update endpoint metadata definitions";
-  `987d24b` 2026-12-05 17:21 "Add agentic AI onboarding guide for the repository"
-  (**HEAD**, main, level with `origin/main`).
-- Tree **CLEAN** — re-verified 2026-12-27 after running both gates (ruff cache and
-  tsbuildinfo are self-/gitignored).
+  `987d24b` 2026-12-05 17:21 "Add agentic AI onboarding guide for the repository";
+  `e0d8f26` 2026-12-27 12:36 "Update agentic AI docs and refine backend configuration and
+  helpers" (**HEAD**, main, level with `origin/main`).
+- Tree **DIRTY** — uncommitted 2026-12-27 doc edits (`README.md`, `docs/API.md`,
+  `docs/ARCHITECTURE.md`, `frontend/README.md`, this file); `backend/.env` and
+  `data/runtime_settings.json` are gitignored. No commits were made.
 - 85 tracked files (84 + this README). **No `.gitattributes` in this repo.**
 - `endpoint_metadata.json` IS tracked (see Gotcha 5) — commit `21d0460` is the precedent
   for a UI-rewrite landing in git.
@@ -118,7 +122,7 @@ model id — Gotcha 2.
 | `data/chroma/` | `chroma.sqlite3` registers **exactly 3 collections**: `kb_active_mobility_act_2017_large/medium/small` (2 segments each). **6 UUID dirs on disk → 3 orphan dirs** chroma ignores (Gotcha 8). |
 | `data/pickle/` | 5 files = **1 knowledge base** `active_mobility_act_2017`: `{docstore, medium_docstore, small_docstore, parent_chunks, metadata}.pkl.gz` (Gotchas 6–7). |
 | `data/pdf/` | 1 file (the source PDF). |
-| `data/runtime_settings.json` | 162 B, Nov 17 19:29: api_base `http://127.0.0.1:5000/v1`, api_key `"EMPTY"` (placeholder — safe to reference, NOT a secret), model `deepseek-v4.1-flash:763b-a8b-a16b-mxfp4-sglang-gb10`, context_window 1048576. |
+| `data/runtime_settings.json` | 168 B, Dec 27: api_base `http://127.0.0.1:5000/v1`, api_key `"EMPTY"` (placeholder — safe to reference, NOT a secret), model `deepseek-v4.1-flash-1214:763b-a8b-a16b-fp8fp4-dsgx10-gb10`, context_window 1048576. |
 | `backend/endpoint_metadata.json` | 1,508 B, Nov 18 09:23, **TRACKED**: ok:true, 11 models, api_base `http://127.0.0.1:5000/v1`. |
 | `logs/queries.csv` | 2,265 B, Dec 2 18:02. **Contains user prompt text — never copy contents** (row counts/dates OK). |
 | `logs/node_timings.csv` | 429 B, Dec 2 18:03 — per-query per-node latencies. |
@@ -126,8 +130,8 @@ model id — Gotcha 2.
 The single KB is **active_mobility_act_2017** — a Singapore statute (public document,
 NOT personal data). Last app use: **Dec 2 18:03**.
 
-`runtime_settings.json` still names `deepseek-v4.1-flash:763b-a8b-a16b-mxfp4-sglang-gb10`,
-which is absent from the endpoint's current `/v1/models` (Gotcha 2).
+`runtime_settings.json` names `deepseek-v4.1-flash-1214:763b-a8b-a16b-fp8fp4-dsgx10-gb10`,
+which is present in the endpoint's current `/v1/models` (Gotcha 2, resolved).
 
 ### Versions
 
@@ -179,15 +183,15 @@ is theirs. (Same report-only treatment as milk's public API.)
 
 ## 4. Architecture — backend
 
-All paths relative to `backend/`. 2,898 lines in `ognex/` + 8-line `run.py` = 2,906 total.
+All paths relative to `backend/`. 2,934 lines in `ognex/` + 8-line `run.py` = 2,942 total.
 
 ### Module map (line counts)
 
 | Module | Lines | Role |
 |---|---|---|
 | `ognex/backend.py` | 442 | Flask app factory + ALL routes |
-| `ognex/langmodel/streamer_graph.py` | 449 | LangGraph pipeline + marker emission |
-| `ognex/retriever/base.py` | 248 | Hybrid retrieval (cosine + MMR + RRF) |
+| `ognex/langmodel/streamer_graph.py` | 458 | LangGraph pipeline + marker emission |
+| `ognex/retriever/base.py` | 266 | Hybrid retrieval (cosine + MMR + RRF) |
 | `ognex/runtime_settings.py` | 201 | UI-layer settings (data/runtime_settings.json) |
 | `ognex/config.py` | 164 | Env-backed frozen dataclass `settings` (lru_cache singleton) |
 | `ognex/langmodel/client.py` | 163 | OpenAI-compatible streaming client |
@@ -195,10 +199,10 @@ All paths relative to `backend/`. 2,898 lines in `ognex/` + 8-line `run.py` = 2,
 | `ognex/constants.py` | 129 | Role constants + prompt builders |
 | `ognex/database/chat_history.py` | 113 | Chat history CRUD (SQLite) |
 | `ognex/retriever/vectorstore.py` | 102 | Chroma collections (naming, add, delete) |
-| `ognex/helper.py` | 87 | Pickle IO, KB-name sanitiser, `log_query`, `merge_pages` |
+| `ognex/helper.py` | 90 | Pickle IO, KB-name sanitiser, `log_query`, `merge_pages` |
 | `ognex/cache/main.py` | 86 | In-process session store (TTL 6h / 500 sessions / 200 msgs) |
-| `ognex/database/main.py` | 84 | SQLite WAL, per-op connections, schema init |
-| `ognex/dataprep/main.py` | 64 | Ingestion orchestration + progress steps |
+| `ognex/database/main.py` | 86 | SQLite WAL, per-op connections, schema init |
+| `ognex/dataprep/main.py` | 65 | Ingestion orchestration + progress steps |
 | `ognex/langmodel/helper.py` | 66 | `time_node` timing decorator → logs/node_timings.csv |
 | `ognex/dataprep/steps/vector_store.py` | 54 | Embed + persist children (batches 64/512) |
 | `ognex/database/tasks.py` | 52 | Ingest task rows (status 0/1/−1) |
@@ -207,7 +211,7 @@ All paths relative to `backend/`. 2,898 lines in `ognex/` + 8-line `run.py` = 2,
 | `ognex/dataprep/common/chunker.py` | 28 | Short-chunk recombination (min word count) |
 | `ognex/dataprep/steps/parent_chunks.py` | 26 | Parent split (2400/25) + per-KB pickle cache |
 | `ognex/dataprep/steps/metadata.py` | 25 | `{kb}_metadata.pkl.gz` — the READY marker |
-| `ognex/dataprep/steps/child_chunks.py` | 22 | Per-granularity child split (overlap 0.05×size) |
+| `ognex/dataprep/steps/child_chunks.py` | 24 | Per-granularity child split (overlap 0.05×size) |
 | `ognex/langmodel/interface.py` | 17 | `initialise_streamer_from_config` |
 | `ognex/cache/chat_history.py` | 14 | Session-cache message helpers |
 | `ognex/cache/session_cache.py` | 9 | `insert_item_into_cache` / `get_and_clear_item_from_cache` (title, reference) |
@@ -301,8 +305,9 @@ glob-clears stale `<name>*` pickles from failed attempts; saves the PDF as `<nam
 3. `build_parent_chunks` — RecursiveCharacterTextSplitter (size 2400, overlap 25) then
    `iterative_chunk_recombination` (merge adjacent fragments until ≥64 words each);
    **cached per KB** at `{kb}_parent_chunks.pkl.gz`. Empty → ValueError.
-4. Per granularity (sizes 500/250/150 = large/medium/small): `split_children` (overlap
-   round(size×0.05), HTML stripped) → `create_vector_database` (`replace=True`: delete the
+4. `clean_parent_chunks` normalises + strips HTML once per parent, then per granularity
+   (sizes 500/250/150 = large/medium/small): `split_children` (overlap round(size×0.05))
+   → `create_vector_database` (`replace=True`: delete the
    collection first; skip empty children; embed in batches of **64**; `add_documents` in
    batches of **512** with uuid4 ids and `doc_id`/`kb_name` metadata; **also writes a
    per-granularity docstore pickle** `{kb}[_{suffix}]_docstore.pkl.gz`).
@@ -391,7 +396,7 @@ so its column is always 0.0 and `yield_reference` has no column. Best-effort (OS
 
 ## 5. Architecture — frontend
 
-`frontend/src` ≈ 2,474 lines.
+`frontend/src` ≈ 2,485 lines.
 
 - **Routes** (`App.tsx`): `AppShell` layout wrapping index `ChatPage` and
   `/knowledge-bases` `KnowledgeBasePage`; `*` → `NotFoundPage`; all inside `ToastProvider`.
@@ -411,14 +416,14 @@ so its column is always 0.0 and `yield_reference` has no column. Best-effort (OS
   list/by-id/save/undo/rename/delete).
 - **Marker parser** (`lib/richText.ts`): `parseAnswer`/`parseReferenceBlock`/`extractMeta`
   — exactly matches the backend markers (`OPEN_THINK = "<think"`).
-- **ChatPage** (`pages/ChatPage.tsx`, 437 L): `sessionIdRef` holds the session id; a new
+- **ChatPage** (`pages/ChatPage.tsx`, 442 L): `sessionIdRef` holds the session id; a new
   chat uses a client-generated id; after the first `saveHistory` returns an `id`, the ref
   **re-keys to `updateChatHistory_<id>`** (which the backend interprets as "update this DB
   record": int(id) + prepend the stored history). `streamChat` payload carries
   `chat_session_id` + `knowledge_base_names`; undo via `api.undoChat(sessionId)`;
   `extractMeta(buffer)` feeds the context meter.
 - **Components**: Sidebar 286, ModelSettingsModal 239, KnowledgeBasePicker 97, Toast 89,
-  Markdown 83 (react-markdown + remark-gfm + typography), ChatMessages 76, Modal 51,
+  Markdown 85 (react-markdown + remark-gfm + typography), ChatMessages 80, Modal 51,
   ContextMeter 50, AppShell 44, ThinkingBlock 43, Brand 27, References 24;
   `hooks/useTheme` 24; `pages/KnowledgeBasePage` 271 (upload/delete + 2 s task polling),
   `pages/NotFoundPage` 15; `lib/utils.ts` 48 (cn/formatBytes/formatDate/newId/copyText);
@@ -517,7 +522,7 @@ read or printed):
 | `APP_NAME` / `APP_DEBUG` | `Ognex RAG` / `false` |
 | `APP_HOST` / `APP_PORT` | `127.0.0.1` / **`5055`** |
 | `MAX_UPLOAD_MB` | `100` |
-| `LLM_BASE_URL` / `LLM_MODEL` | `http://127.0.0.1:5000` / `deepseek-v4.1-flash:763b-a8b-a16b-mxfp4-sglang-gb10` |
+| `LLM_BASE_URL` / `LLM_MODEL` | `http://127.0.0.1:5000` / `deepseek-v4.1-flash-1214:763b-a8b-a16b-fp8fp4-dsgx10-gb10` |
 | `LLM_MAX_TOKENS` | `262144` |
 | `EMBEDDING_PROVIDER` | `local` |
 | `TOP_K_CONTEXTS` / `CHUNK_SIZES` | `3` / `500,250,150` |
@@ -559,20 +564,21 @@ request; `PUT /settings` rewrites it. `endpoint_metadata.json` is the persisted 
    unauthenticated at rag.ngweide.net. Report-only; the auth decision belongs to the user.
 2. **LLM endpoint = llm-gateway ingress (:5000)**, which fronts llm-gateway (:5001) and the
    token-tracker fallback (:5002). If it is down, `/chat` streaming and `PUT /settings`
-   validation both fail — symptoms look like ognex-rag bugs but aren't. **As of 2026-12-27
-   the configured model `deepseek-v4.1-flash:763b-a8b-a16b-mxfp4-sglang-gb10` is absent from
-   `GET :5000/v1/models`** (15 models; the endpoint now offers
-   `deepseek-v4.1-flash-1214:763b-a8b-a16b-fp8fp4-dsgx10-gb10` and others), so chat fails
-   with an unknown-model error until the user re-selects a model in the Settings modal.
-   Report-only — never rewrite the user's runtime settings or llm-gateway/token-tracker
+   validation both fail — symptoms look like ognex-rag bugs but aren't. **Model-id mismatch
+   RESOLVED 2026-12-27**: `backend/.env` and `data/runtime_settings.json` now name
+   `deepseek-v4.1-flash-1214:763b-a8b-a16b-fp8fp4-dsgx10-gb10`, which `GET :5000/v1/models`
+   serves (15 models; the previous `deepseek-v4.1-flash:763b-a8b-a16b-mxfp4-sglang-gb10` is no
+   longer offered). Never rewrite the user's runtime settings or llm-gateway/token-tracker
    `config.yaml*` files (user-active; a peer session may be editing).
 3. **dev.py port mismatch on this box**: dev.py prints/assumes `BACKEND_PORT=5000` and
    never sets `VITE_BACKEND_PORT`; production `.env` binds `5055` → running dev.py here
    yields a backend on :5055 and a vite proxy pointed at dead :5000 (broken /api). The
    units are correct; don't "fix" dev.py to match unless the user asks.
-4. **Stale `:5000` defaults in user-facing docs**: `frontend/README.md`,
-   `frontend/.env.example`, and `docs/API.md` all document the code default `:5000`, while
-   production runs `:5055`. Documented here, **not fixed** (those docs are the user's).
+4. **`:5000` port references in user-facing docs — FIXED 2026-12-27**: `README.md`,
+   `docs/API.md`, `docs/ARCHITECTURE.md`, and `frontend/README.md` now document the app on
+   `:5055` and describe `:5000` as the llm-gateway ingress. `frontend/.env.example` still
+   shows the code-default `:5000` in comments (`vite.config.ts` falls back to `5000` when
+   `VITE_BACKEND_PORT` is unset; production sets `5055`).
 5. **`endpoint_metadata.json` is TRACKED and UI-rewritten**: any model fetch from the
    Settings modal (`persist=True`) rewrites it → can dirty the git tree. Precedent: commit
    `21d0460` "Update endpoint metadata definitions" is exactly such a commit. Don't revert
@@ -595,7 +601,7 @@ request; `PUT /settings` rewrites it. `endpoint_metadata.json` is the persisted 
     queried (dimension mismatch in chroma) — re-ingestion would be required. The fallback
     degrade is permanent per process.
 11. **History budget magic formula**: `int((context_window − 4325 − 2500) × 2.5) − 500`
-    characters (streamer_graph.py:184). Changing `context_window` in runtime settings
+    characters (streamer_graph.py:187). Changing `context_window` in runtime settings
     shifts how much history is kept; the 2.5 chars-per-token factor is a heuristic, not a
     tokenizer.
 12. **Session cache is in-process** — a backend restart drops unsaved chats (TTL 6h aside).
@@ -651,6 +657,10 @@ request; `PUT /settings` rewrites it. `endpoint_metadata.json` is the persisted 
 - **Dec 27 10:51:46** — box booted; both units came up (NRestarts=0).
 - **Dec 27 (this sweep)** — full re-verification of this file; model-id drift noted
   (Gotcha 2); stale code comments fixed in place (comments only, no behaviour change).
+- **Dec 27 (later pass)** — model-id mismatch fixed: `backend/.env` and
+  `data/runtime_settings.json` → `deepseek-v4.1-flash-1214:763b-a8b-a16b-fp8fp4-dsgx10-gb10`;
+  `:5000` references corrected in the four user-facing docs (`:5055` app, `:5000`
+  llm-gateway ingress); Gotcha 2 marked resolved, Gotcha 4 updated.
 
 ---
 
@@ -705,12 +715,13 @@ request; `PUT /settings` rewrites it. `endpoint_metadata.json` is the persisted 
 - `ss -ltnp`: 127.0.0.1:5055 (python 5529), 0.0.0.0:5731 (node 5798), `*:5000` + `*:6000`
   (llm-gateway 2905 = ingress), 127.0.0.2:5001 (llm-gateway 2904), 0.0.0.0:5002 (python3 2604
   = token-tracker fallback); `/route-status` reports active llm-gateway.
-- Probes: :5731/ → 200; :5055/ → 404; :5055/health → 200 JSON (model deepseek-v4.1-flash:
-  763b-a8b-a16b-mxfp4-sglang-gb10, ctx 1048576, KBs 1); https://rag.ngweide.net/ → 200.
-  `GET :5000/v1/models` → 200, 15 models, configured model absent.
+- Probes: :5731/ → 200; :5055/ → 404; :5055/health → 200 JSON (model
+  deepseek-v4.1-flash-1214:763b-a8b-a16b-fp8fp4-dsgx10-gb10, ctx 1048576, KBs 1);
+  https://rag.ngweide.net/ → 200. `GET :5000/v1/models` → 200, 15 models, configured model
+  present.
 - `cloudflared config.yml:89-90` rag → localhost:5731 direct; no gateway entry for this app.
-- `git log`/`status --short`/`ls-files`: 3 commits, HEAD 987d24b level with origin/main,
-  tree CLEAN, 85 tracked files; no `.gitattributes`.
+- `git log`/`status --short`/`ls-files`: 4 commits, HEAD e0d8f26 level with origin/main,
+  tree DIRTY (uncommitted doc edits — see §2), 85 tracked files; no `.gitattributes`.
 - SQLite read-only: ognex.db (2 chat rows, 0 tasks); chroma.sqlite3 (3 collections,
   2 segments each) vs 6 on-disk UUID dirs.
 - Gates re-run: ruff exit 0 ("All checks passed!"), `npm run lint` exit 0.

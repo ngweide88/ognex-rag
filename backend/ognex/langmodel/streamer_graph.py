@@ -91,9 +91,12 @@ class GraphStreamer:
         context_window: int | None = None,
     ) -> None:
         self.chat_client = chat_client
-        runtime = runtime_settings.load()
-        self.model_name = model_name or runtime.model
-        self.max_context = context_window or runtime.context_window
+        if not model_name or not context_window:
+            runtime = runtime_settings.load()
+            model_name = model_name or runtime.model
+            context_window = context_window or runtime.context_window
+        self.model_name = model_name
+        self.max_context = context_window
 
     # ------------------------------------------------------------------ nodes
     @time_node
@@ -208,7 +211,7 @@ class GraphStreamer:
     @time_node
     def generate_response(self, state: ChatState) -> dict:
         writer = get_stream_writer()
-        full_response = ""
+        response_parts: list[str] = []
         usage: dict[str, int] | None = None
 
         for chunk in self.chat_client.stream(state["Messages"], max_tokens=ANSWER_MAX_TOKENS):
@@ -221,8 +224,10 @@ class GraphStreamer:
                     "reasoning_content": chunk.reasoning,
                 }
             )
-            full_response += chunk.content
+            if chunk.content:
+                response_parts.append(chunk.content)
 
+        full_response = "".join(response_parts)
         if "</think>" in full_response:
             full_response = full_response.split("</think>", 1)[1]
 
@@ -327,10 +332,10 @@ class GraphStreamer:
         if not aggregated:
             return {**state, "ref_text": ""}
 
-        ref_text = "\n<ref>**References:**"
-        for index, reference in enumerate(aggregated):
-            ref_text += f"\n{index + 1}. {reference}"
-        ref_text += "</ref>"
+        ref_entries = "\n".join(
+            f"{index + 1}. {reference}" for index, reference in enumerate(aggregated)
+        )
+        ref_text = f"\n<ref>**References:**\n{ref_entries}</ref>"
         return {**state, "ref_text": ref_text}
 
     @time_node
@@ -436,15 +441,19 @@ class EndpointStreamer(GraphStreamer):
         model_name: str | None = None,
         context_window: int | None = None,
     ) -> None:
-        runtime = runtime_settings.load()
+        if chat_client is None or not model_name or not context_window:
+            runtime = runtime_settings.load()
+            chat_client = chat_client or _default_client(runtime)
+            model_name = model_name or runtime.model
+            context_window = context_window or runtime.context_window
         super().__init__(
-            chat_client or _default_client(),
-            model_name=model_name or runtime.model,
-            context_window=context_window or runtime.context_window,
+            chat_client,
+            model_name=model_name,
+            context_window=context_window,
         )
 
 
-def _default_client() -> ChatClient:
+def _default_client(runtime: runtime_settings.RuntimeSettings | None = None) -> ChatClient:
     from ognex.langmodel.client import get_chat_client
 
-    return get_chat_client()
+    return get_chat_client(runtime)

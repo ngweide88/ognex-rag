@@ -17,6 +17,9 @@ _SAFE_KB_NAME = re.compile(r"[^a-z0-9_-]+")
 
 
 def remove_html_tags(text: str) -> str:
+    # Plain text (no markup or entities) passes through BeautifulSoup unchanged.
+    if "<" not in text and "&" not in text:
+        return text
     return BeautifulSoup(text, "html.parser").get_text()
 
 

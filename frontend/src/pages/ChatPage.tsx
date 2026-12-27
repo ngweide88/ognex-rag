@@ -25,6 +25,13 @@ interface NavState {
   newChat?: number;
 }
 
+function findLast<T>(items: T[], predicate: (item: T) => boolean): T | undefined {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    if (predicate(items[index])) return items[index];
+  }
+  return undefined;
+}
+
 export function ChatPage() {
   const location = useLocation();
   const toast = useToast();
@@ -77,12 +84,11 @@ export function ChatPage() {
       }));
       setMessages(restored);
       setSessionId(`updateChatHistory_${historyId}`);
-      const lastUsage = [...restored]
-        .reverse()
-        .find(
-          (message) =>
-            message.role === "assistant" && typeof message.contextUsed === "number",
-        );
+      const lastUsage = findLast(
+        restored,
+        (message) =>
+          message.role === "assistant" && typeof message.contextUsed === "number",
+      );
       setContextUsed(lastUsage?.contextUsed ?? null);
       if (lastUsage?.contextWindow) {
         const contextWindow = lastUsage.contextWindow;
@@ -166,11 +172,10 @@ export function ChatPage() {
     }
 
     setMessages(trimmed);
-    const lastUsage = [...trimmed]
-      .reverse()
-      .find(
-        (message) => message.role === "assistant" && typeof message.contextUsed === "number",
-      );
+    const lastUsage = findLast(
+      trimmed,
+      (message) => message.role === "assistant" && typeof message.contextUsed === "number",
+    );
     setContextUsed(lastUsage?.contextUsed ?? null);
     toast.push("Last turn removed", "success");
   }, [messages, streaming, toast]);
@@ -328,7 +333,7 @@ export function ChatPage() {
         used={contextUsed}
         window={
           runtime?.context_window ??
-          [...messages].reverse().find((message) => typeof message.contextWindow === "number")
+          findLast(messages, (message) => typeof message.contextWindow === "number")
             ?.contextWindow ??
           0
         }

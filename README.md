@@ -34,6 +34,12 @@ LLM_BASE_URL=http://127.0.0.1:8000
 LLM_MODEL=your-chat-model
 ```
 
+On this deployment the model endpoint is the **llm-gateway ingress** at
+`http://127.0.0.1:5000` (a Go service in `~/Desktop/llm-gateway`, run with
+`-mode ingress`), which fronts llm-gateway (`:5001`) and the token-tracker
+fallback (`:5002`). It is not this app's API: the Flask backend listens on
+`127.0.0.1:5055` (see below).
+
 ### Manual start
 
 ```bash
@@ -43,7 +49,7 @@ python -m venv .venv
 .venv/Scripts/activate        # Windows
 # source .venv/bin/activate   # macOS / Linux
 pip install -r requirements.txt
-python run.py                 # http://127.0.0.1:5000
+python run.py                 # http://127.0.0.1:5055 (this deployment; APP_PORT in backend/.env)
 
 # terminal 2 — frontend
 cd frontend

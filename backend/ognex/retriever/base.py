@@ -19,6 +19,7 @@ import os
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Sequence
+from functools import lru_cache
 
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
@@ -30,6 +31,12 @@ from ognex.helper import load_from_pickle
 from ognex.retriever.vectorstore import CHUNK_SUFFIXES, get_collection
 
 logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=16)
+def _read_docstore(path: str, mtime_ns: int, size: int) -> dict[str, str]:
+    """Load a parent docstore once per (path, mtime, size) — the pickle is immutable."""
+    return dict(load_from_pickle(path))
 
 
 class RetrieverInterface(ABC):
@@ -56,11 +63,13 @@ class ChromaRetriever(RetrieverInterface):
         docstore: dict[str, str] = {}
         for kb_name in kb_names:
             path = os.path.join(settings.pickle_dir, f"{kb_name}_docstore.pkl.gz")
-            if not os.path.exists(path):
+            try:
+                stat = os.stat(path)
+            except OSError:
                 raise KnowledgeBaseNotFound(
                     f"Knowledge base '{kb_name}' has no parent docstore. Re-ingest the document."
-                )
-            docstore.update(dict(load_from_pickle(path)))
+                ) from None
+            docstore.update(_read_docstore(path, stat.st_mtime_ns, stat.st_size))
         return docstore
 
     @staticmethod
@@ -101,8 +110,18 @@ class ChromaRetriever(RetrieverInterface):
         except Exception:  # noqa: BLE001
             return 0
 
-    def _query(self, collections, query_vector: Sequence[float], n: int) -> list[dict]:
+    def _query(
+        self,
+        collections,
+        query_vector: Sequence[float],
+        n: int,
+        *,
+        include_embeddings: bool = False,
+    ) -> list[dict]:
         hits: list[dict] = []
+        include = ["metadatas", "distances"]
+        if include_embeddings:
+            include.append("embeddings")
         for collection in collections:
             available = self._count(collection)
             if available == 0:
@@ -110,16 +129,15 @@ class ChromaRetriever(RetrieverInterface):
             result = collection.query(
                 query_embeddings=[list(query_vector)],
                 n_results=min(n, available),
-                include=["metadatas", "distances", "embeddings"],
+                include=include,
             )
             ids = result.get("ids") or [[]]
             metadatas = result.get("metadatas") or [[]]
             distances = result.get("distances") or [[]]
-            embeddings = result.get("embeddings")
-            if embeddings is None:
-                embeddings = [[]]
-            for doc_id, metadata, distance, vector in zip(
-                ids[0], metadatas[0], distances[0], embeddings[0]
+            embeddings = result.get("embeddings") if include_embeddings else None
+            vectors = embeddings[0] if embeddings else []
+            for index, (doc_id, metadata, distance) in enumerate(
+                zip(ids[0], metadatas[0], distances[0])
             ):
                 parent_id = (metadata or {}).get("doc_id")
                 if not parent_id:
@@ -128,7 +146,7 @@ class ChromaRetriever(RetrieverInterface):
                     {
                         "doc_id": parent_id,
                         "distance": float(distance),
-                        "vector": vector,
+                        "vector": vectors[index] if index < len(vectors) else None,
                     }
                 )
         return hits
@@ -148,7 +166,7 @@ class ChromaRetriever(RetrieverInterface):
         return self._unique_preserve_order([hit["doc_id"] for hit in hits])
 
     def mmr_search(self, collections, query_vector, k: int) -> list[str]:
-        hits = self._query(collections, query_vector, k)
+        hits = self._query(collections, query_vector, k, include_embeddings=True)
         hits = [hit for hit in hits if hit["vector"] is not None]
         if not hits:
             return []

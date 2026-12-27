@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Check, Copy } from "lucide-react";
 import { copyText } from "../lib/utils";
@@ -39,44 +39,46 @@ function textOf(node: ReactNode): string {
   return "";
 }
 
+const REMARK_PLUGINS = [remarkGfm];
+
+// Hoisted so ReactMarkdown keeps a stable components/plugins reference.
+const MARKDOWN_COMPONENTS: Components = {
+  code({ className, children: codeChildren, ...props }) {
+    const language = className?.replace("language-", "") ?? "";
+    const value = textOf(codeChildren).replace(/\n$/, "");
+    const isBlock = Boolean(className) || value.includes("\n");
+    if (!isBlock) {
+      return (
+        <code className={className} {...props}>
+          {codeChildren}
+        </code>
+      );
+    }
+    return <CodeBlock language={language} value={value} />;
+  },
+  pre({ children: preChildren }) {
+    return <>{preChildren}</>;
+  },
+  a({ href, children: linkChildren }) {
+    return (
+      <a href={href} target="_blank" rel="noreferrer">
+        {linkChildren}
+      </a>
+    );
+  },
+  table({ children: tableChildren }) {
+    return (
+      <div className="my-4 overflow-x-auto rounded-xl border border-[var(--border)]">
+        <table className="m-0 w-full">{tableChildren}</table>
+      </div>
+    );
+  },
+};
+
 export function Markdown({ children, streaming = false }: { children: string; streaming?: boolean }) {
   return (
     <div className={streaming ? "prose prose-chat max-w-none stream-caret" : "prose prose-chat max-w-none"}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          code({ className, children: codeChildren, ...props }) {
-            const language = className?.replace("language-", "") ?? "";
-            const value = textOf(codeChildren).replace(/\n$/, "");
-            const isBlock = Boolean(className) || value.includes("\n");
-            if (!isBlock) {
-              return (
-                <code className={className} {...props}>
-                  {codeChildren}
-                </code>
-              );
-            }
-            return <CodeBlock language={language} value={value} />;
-          },
-          pre({ children: preChildren }) {
-            return <>{preChildren}</>;
-          },
-          a({ href, children: linkChildren }) {
-            return (
-              <a href={href} target="_blank" rel="noreferrer">
-                {linkChildren}
-              </a>
-            );
-          },
-          table({ children: tableChildren }) {
-            return (
-              <div className="my-4 overflow-x-auto rounded-xl border border-[var(--border)]">
-                <table className="m-0 w-full">{tableChildren}</table>
-              </div>
-            );
-          },
-        }}
-      >
+      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
         {children}
       </ReactMarkdown>
     </div>

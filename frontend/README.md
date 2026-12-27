@@ -9,8 +9,10 @@ npm run build    # type-check + production bundle
 ```
 
 The dev server binds to your LAN (`host: true`) and proxies `/api/*` to
-`http://127.0.0.1:5000` (see `vite.config.ts`), so no CORS setup is needed
-locally. To call the backend directly, set `VITE_API_BASE_URL` in `.env`.
+`http://127.0.0.1:${VITE_BACKEND_PORT:-5000}` (see `vite.config.ts`), so no CORS
+setup is needed locally. This deployment sets `VITE_BACKEND_PORT=5055`, where the
+Flask backend listens (`APP_PORT=5055`); port `5000` is the llm-gateway ingress,
+not this app. To call the backend directly, set `VITE_API_BASE_URL` in `.env`.
 
 Key modules:
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { BrandMark } from "./Brand";
 import { Markdown } from "./Markdown";
@@ -8,7 +8,7 @@ import { parseAnswer } from "../lib/richText";
 import { copyText, formatTime } from "../lib/utils";
 import type { ChatMessage } from "../types";
 
-export function UserBubble({ message }: { message: ChatMessage }) {
+export const UserBubble = memo(function UserBubble({ message }: { message: ChatMessage }) {
   return (
     <div className="flex animate-fade-up justify-end">
       <div className="max-w-[85%] sm:max-w-[75%]">
@@ -19,7 +19,7 @@ export function UserBubble({ message }: { message: ChatMessage }) {
       </div>
     </div>
   );
-}
+});
 
 function TypingDots() {
   return (
@@ -31,9 +31,13 @@ function TypingDots() {
   );
 }
 
-export function AssistantBubble({ message }: { message: ChatMessage }) {
+export const AssistantBubble = memo(function AssistantBubble({
+  message,
+}: {
+  message: ChatMessage;
+}) {
   const [copied, setCopied] = useState(false);
-  const parsed = parseAnswer(message.content || "");
+  const parsed = useMemo(() => parseAnswer(message.content || ""), [message.content]);
   const streaming = Boolean(message.streaming);
   const showDots = streaming && !parsed.thinking && !parsed.answer;
 
@@ -74,4 +78,4 @@ export function AssistantBubble({ message }: { message: ChatMessage }) {
       </div>
     </div>
   );
-}
+});

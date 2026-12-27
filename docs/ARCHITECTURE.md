@@ -111,7 +111,10 @@ guarded by an `RLock`.
 ### Runtime model settings
 
 The endpoint and model are selectable at runtime through `/settings` and
-`/models`. The backend fetches the endpoint's `/v1/models` metadata, detects a
+`/models`. On this deployment the endpoint is the **llm-gateway ingress**
+(`http://127.0.0.1:5000/v1`, a Go service in `~/Desktop/llm-gateway` run with
+`-mode ingress`); the Flask API itself listens on `127.0.0.1:5055` (`APP_PORT`).
+The backend fetches the endpoint's `/v1/models` metadata, detects a
 context window from fields such as `context_length` or `max_model_len`, and
 persists the choice to `data/runtime_settings.json`. The raw metadata snapshot
 is stored in `backend/endpoint_metadata.json`. Chat turns request streaming

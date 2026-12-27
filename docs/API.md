@@ -1,6 +1,11 @@
 # API reference
 
-Base URL: `http://127.0.0.1:5000`
+Base URL: `http://127.0.0.1:5055` (this deployment's `APP_PORT`; the code default is `5000`).
+
+Port `5000` is the **llm-gateway ingress** (a Go service in `~/Desktop/llm-gateway`,
+run with `-mode ingress`) that fronts llm-gateway (`:5001`) and the token-tracker
+fallback (`:5002`). It is the OpenAI-compatible model endpoint used as `api_base`
+below — not this API.
 
 The app is single-tenant with **no authentication and no accounts**, so no
 headers are needed. Add an auth layer in front of Flask before deploying it as a

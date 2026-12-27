@@ -13,7 +13,7 @@ import uuid
 
 from ognex.config import settings
 from ognex.database.tasks import TASK_STATUS_PENDING, update_task
-from ognex.dataprep.steps.child_chunks import split_children
+from ognex.dataprep.steps.child_chunks import clean_parent_chunks, split_children
 from ognex.dataprep.steps.metadata import generate_metadata
 from ognex.dataprep.steps.parent_chunks import build_parent_chunks
 from ognex.dataprep.steps.read_pdf import combine_pages, extract_pages
@@ -49,8 +49,9 @@ def create_knowledge_base(
     sizes = settings.chunk_sizes[: len(DEFAULT_SUFFIXES)]
     suffixes = DEFAULT_SUFFIXES[: len(sizes)]
 
+    cleaned_parent_chunks = clean_parent_chunks(parent_chunks)
     for index, (size, suffix) in enumerate(zip(sizes, suffixes)):
-        children = split_children(parent_chunks, size)
+        children = split_children(cleaned_parent_chunks, size)
         create_vector_database(
             parent_chunks,
             doc_ids,
