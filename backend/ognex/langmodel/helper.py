@@ -1,7 +1,8 @@
 """Pipeline timing instrumentation.
 
-Each LangGraph node is wrapped with ``time_node``; durations are buffered and
-written as one CSV row per query when the final node completes.
+Pipeline nodes are wrapped with ``time_node``; durations are buffered and
+written as one CSV row per query when ``generate_title`` (the last timed node)
+completes.
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@
         -> child chunks at 3 granularities -> embeddings -> ChromaDB
         -> metadata
 
-Progress is written to the task table so the admin UI can poll it.
+Progress is written to the task table so the knowledge-base page can poll it.
 """
 
 from __future__ import annotations

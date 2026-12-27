@@ -12,9 +12,9 @@ const CLOSE_THINK = "</think>";
 const META_RE = /<meta>([\s\S]*?)<\/meta>/g;
 
 /**
- * The backend streams reasoning between  thinking…</think> and a reference
- * block wrapped in <ref>…</ref>, followed by a <meta> JSON block carrying token
- * usage and the model's context window.
+ * The backend streams reasoning after a literal `<think` marker and before
+ * `</think>`, then a reference block wrapped in <ref>…</ref>, followed by a
+ * <meta> JSON block carrying token usage and the model's context window.
  */
 export function parseAnswer(raw: string): RichAnswer {
   let thinking = "";

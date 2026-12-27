@@ -1,4 +1,4 @@
-"""Development entry point: ``python run.py``."""
+"""Application entry point: ``python run.py``."""
 
 from ognex.backend import create_app
 from ognex.config import settings

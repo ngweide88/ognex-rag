@@ -1,4 +1,4 @@
-"""Knowledge-base metadata used by the admin view."""
+"""Knowledge-base metadata shown on the knowledge-base page."""
 
 from __future__ import annotations
 

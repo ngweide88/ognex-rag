@@ -5,7 +5,7 @@ Two implementations ship with the app:
 * :class:`ChromaLocalEmbedder` uses Chroma's bundled ONNX MiniLM model. It runs
   on CPU and needs no embeddings server.
 * :class:`HashingEmbedder` is a dependency-free lexical fallback used when the
-  ONNX model cannot be loaded, and by the test suite.
+  ONNX model cannot be loaded, or when ``EMBEDDING_PROVIDER=hash``.
 """
 
 from __future__ import annotations
@@ -71,8 +71,8 @@ class HashingEmbedder(Embedder):
 class ChromaLocalEmbedder(Embedder):
     """Chroma's bundled ONNX MiniLM embedder (all-MiniLM-L6-v2, 384-dim).
 
-    Runs fully locally on CPU, so the demo needs no embeddings server. The
-    model is downloaded once on first use (~80 MB) and cached by Chroma.
+    Runs fully locally on CPU, so no embeddings server is needed. The model is
+    downloaded once on first use (~80 MB) and cached by Chroma.
     """
 
     def __init__(self) -> None:
